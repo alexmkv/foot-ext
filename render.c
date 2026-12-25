@@ -45,6 +45,7 @@
 #include "sixel.h"
 #include "srgb.h"
 #include "url-mode.h"
+#include "vim-mode.h"
 #include "util.h"
 #include "xmalloc.h"
 
@@ -694,6 +695,45 @@ draw_cursor(const struct terminal *term, const struct cell *cell,
     }
 }
 
+/*
+ * Returns true if the cell is at one of the selection's boundaries.
+ *
+ * Used to skip the selection color inversion for the cell under a
+ * block cursor: the cursor is instead drawn with the cell's reverse
+ * video colors, making the cell appear selected, with a visible
+ * cursor. This matches Alacritty.
+ */
+static bool
+is_selection_boundary(const struct terminal *term, int row_no, int col)
+{
+    if (term->cursor_style != CURSOR_BLOCK || !term->kbd_focus)
+        return false;
+
+    const struct coord start = selection_get_start(term);
+    const struct coord end = selection_get_end(term);
+
+    if (start.row < 0 || end.row < 0)
+        return false;
+
+    const int abs_row = grid_row_absolute_in_view(term->grid, row_no);
+
+    if ((start.row == abs_row && start.col == col) ||
+        (end.row == abs_row && end.col == col))
+    {
+        return true;
+    }
+
+    /* The corners of a block selection are boundaries too */
+    if (term->selection.kind == SELECTION_BLOCK &&
+        ((start.row == abs_row && end.col == col) ||
+         (end.row == abs_row && start.col == col)))
+    {
+        return true;
+    }
+
+    return false;
+}
+
 static int
 render_cell(struct terminal *term, pixman_image_t *pix,
             pixman_region32_t *damage, struct row *row, int row_no, int col,
@@ -715,7 +755,10 @@ render_cell(struct terminal *term, pixman_image_t *pix,
     uint32_t _bg = 0;
 
     uint16_t alpha = 0xffff;
-    const bool is_selected = cell->attrs.selected;
+
+    /* Do not invert a block cursor at the selection boundaries */
+    const bool is_selected = cell->attrs.selected &&
+        !(has_cursor && is_selection_boundary(term, row_no, col));
 
     /* Use cell specific color, if set, otherwise the default colors (possible reversed) */
     switch (cell->attrs.fg_src) {
@@ -1967,6 +2010,35 @@ render_overlay(struct terminal *term)
     term->render.last_overlay_style = style;
 }
 
+/*
+ * View-relative coordinates of the cursor to render: the vim mode
+ * cursor when vim mode is active, the terminal cursor otherwise.
+ *
+ * Returns {-1, -1} when the cursor is hidden. A cursor outside the
+ * viewport results in a row >= term->rows, and is thus never matched
+ * against any rendered row.
+ */
+static struct coord
+cursor_view_coords(const struct terminal *term)
+{
+    struct coord cursor = {-1, -1};
+
+    if (unlikely(term->vim.active)) {
+        /* The vim cursor is in absolute coordinates */
+        cursor = term->vim.cursor;
+        cursor.row -= term->grid->view;
+        cursor.row &= term->grid->num_rows - 1;
+    } else if (!term->hide_cursor) {
+        /* Translate offset-relative cursor row to view-relative */
+        cursor = term->grid->cursor.point;
+        cursor.row += term->grid->offset;
+        cursor.row -= term->grid->view;
+        cursor.row &= term->grid->num_rows - 1;
+    }
+
+    return cursor;
+}
+
 int
 render_worker_thread(void *_ctx)
 {
@@ -1996,14 +2068,7 @@ render_worker_thread(void *_ctx)
 
         bool frame_done = false;
 
-        /* Translate offset-relative cursor row to view-relative */
-        struct coord cursor = {-1, -1};
-        if (!term->hide_cursor) {
-            cursor = term->grid->cursor.point;
-            cursor.row += term->grid->offset;
-            cursor.row -= term->grid->view;
-            cursor.row &= term->grid->num_rows - 1;
-        }
+        struct coord cursor = cursor_view_coords(term);
 
         while (!frame_done) {
             mtx_lock(lock);
@@ -2777,13 +2842,122 @@ render_csd(struct terminal *term)
     render_csd_title(term, &infos[CSD_SURF_TITLE], bufs[CSD_SURF_TITLE]);
 }
 
+/*
+ * Indicate vim mode by showing the cursor's position in the top right
+ * corner, like Alacritty: [<lines above the bottom-most row>/<total>]
+ */
+static void
+render_vim_position(struct terminal *term)
+{
+    struct wl_window *win = term->window;
+    const struct grid *grid = term->grid;
+
+    if (win->scrollback_indicator.surface.surf == NULL) {
+        if (!wayl_win_subsurface_new(
+                win, &win->scrollback_indicator, false))
+        {
+            LOG_ERR("failed to create scrollback indicator surface");
+            return;
+        }
+    }
+
+    /* Cursor position within the grid (scrollback + screen), counted
+     * from the bottom-most screen row */
+    const int sb_start = grid_sb_start_ignore_uninitialized(grid, term->rows);
+    const int total = grid_row_abs_to_sb_precalc_sb_start(
+        grid, sb_start, (grid->offset + term->rows - 1) & (grid->num_rows - 1));
+    const int cursor_pos = min(
+        grid_row_abs_to_sb_precalc_sb_start(
+            grid, sb_start, term->vim.cursor.row & (grid->num_rows - 1)),
+        total);
+
+    char pending[32];
+    vim_mode_pending_keys(term, pending, sizeof(pending));
+
+    char pos_str[64];
+    snprintf(pos_str, sizeof(pos_str), "%s[%d/%d]",
+             pending, total - cursor_pos, total);
+
+    char32_t text[64];
+    mbstoc32(text, pos_str, ALEN(text));
+    const int cell_count = c32len(text);
+
+    const float scale = term->scale;
+    const int margin = (int)roundf(3. * scale);
+
+    int width = margin + cell_count * term->cell_width + margin;
+    int height = margin + term->cell_height + margin;
+
+    width = roundf(scale * ceilf(width / scale));
+    height = roundf(scale * ceilf(height / scale));
+
+    const int surf_top = term->cell_height - margin;
+    int x = term->width - margin - width;
+    int y = term->margins.top + surf_top;
+
+    x = roundf(scale * ceilf(x / scale));
+    y = roundf(scale * ceilf(y / scale));
+
+    /* Do not render anything if it would obscure the vim cursor */
+    {
+        const int cursor_view_row =
+            (term->vim.cursor.row - grid->view + grid->num_rows) &
+            (grid->num_rows - 1);
+        const int covered_row_start = surf_top / term->cell_height;
+        const int covered_row_end =
+            (surf_top + height - 1) / term->cell_height;
+        const int covered_col_start =
+            (x - term->margins.left) / term->cell_width;
+
+        if (cursor_view_row >= covered_row_start &&
+            cursor_view_row <= covered_row_end &&
+            term->vim.cursor.col >= covered_col_start)
+        {
+            wl_surface_attach(win->scrollback_indicator.surface.surf, NULL, 0, 0);
+            wl_surface_commit(win->scrollback_indicator.surface.surf);
+            return;
+        }
+    }
+
+    if (y + height > term->height) {
+        wl_surface_attach(win->scrollback_indicator.surface.surf, NULL, 0, 0);
+        wl_surface_commit(win->scrollback_indicator.surface.surf);
+        return;
+    }
+
+    struct buffer_chain *chain = term->render.chains.scrollback_indicator;
+    struct buffer *buf = shm_get_buffer(chain, width, height);
+
+    wl_subsurface_set_position(
+        win->scrollback_indicator.sub, roundf(x / scale), roundf(y / scale));
+
+    uint32_t fg = term->colors.table[0];
+    uint32_t bg = term->colors.table[8 + 4];
+    if (term->conf->colors_dark.use_custom.scrollback_indicator) {
+        fg = term->conf->colors_dark.scrollback_indicator.fg;
+        bg = term->conf->colors_dark.scrollback_indicator.bg;
+    }
+
+    render_osd(
+        term,
+        &win->scrollback_indicator,
+        term->fonts[0], buf, text,
+        fg, 0xffu << 24 | bg,
+        width - margin - cell_count * term->cell_width);
+}
+
 static void
 render_scrollback_position(struct terminal *term)
 {
+    struct wl_window *win = term->window;
+
+    if (vim_mode_is_active(term)) {
+        render_vim_position(term);
+        return;
+    }
+
     if (term->conf->scrollback.indicator.position == SCROLLBACK_INDICATOR_POSITION_NONE)
         return;
-
-    struct wl_window *win = term->window;
 
     if (term->grid->view == term->grid->offset) {
         if (win->scrollback_indicator.surface.surf != NULL)
@@ -3079,6 +3253,25 @@ reapply_old_damage(struct terminal *term, struct buffer *new, struct buffer *old
 }
 
 static void
+cursor_row_and_col(struct terminal *term, struct row **row, int *col)
+{
+    if (unlikely(term->vim.active)) {
+        vim_mode_validate_cursor(term);
+        *row = term->grid->rows[term->vim.cursor.row];
+        *col = term->vim.cursor.col;
+    } else {
+        *row = grid_row(term->grid, term->grid->cursor.point.row);
+        *col = term->grid->cursor.point.col;
+    }
+}
+
+static bool
+cursor_is_hidden(const struct terminal *term)
+{
+    return term->hide_cursor && !term->vim.active;
+}
+
+static void
 dirty_old_cursor(struct terminal *term)
 {
     if (term->render.last_cursor.row != NULL && !term->render.last_cursor.hidden) {
@@ -3089,21 +3282,26 @@ dirty_old_cursor(struct terminal *term)
     }
 
     /* Remember current cursor position, for the next frame */
-    term->render.last_cursor.row = grid_row(term->grid, term->grid->cursor.point.row);
-    term->render.last_cursor.col = term->grid->cursor.point.col;
-    term->render.last_cursor.hidden = term->hide_cursor;
+    struct row *row;
+    int col;
+    cursor_row_and_col(term, &row, &col);
+
+    term->render.last_cursor.row = row;
+    term->render.last_cursor.col = col;
+    term->render.last_cursor.hidden = cursor_is_hidden(term);
 }
 
 static void
 dirty_cursor(struct terminal *term)
 {
-    if (term->hide_cursor)
+    if (cursor_is_hidden(term))
         return;
 
-    const struct coord *cursor = &term->grid->cursor.point;
+    struct row *row;
+    int col;
+    cursor_row_and_col(term, &row, &col);
 
-    struct row *row = grid_row(term->grid, cursor->row);
-    struct cell *cell = &row->cells[cursor->col];
+    struct cell *cell = &row->cells[col];
     cell->attrs.clean = 0;
     row->dirty = true;
 }
@@ -3235,15 +3433,7 @@ grid_render(struct terminal *term)
      */
     selection_dirty_cells(term);
 
-    /* Translate offset-relative row to view-relative, unless cursor
-     * is hidden, then we just set it to -1 */
-    struct coord cursor = {-1, -1};
-    if (!term->hide_cursor) {
-        cursor = term->grid->cursor.point;
-        cursor.row += term->grid->offset;
-        cursor.row -= term->grid->view;
-        cursor.row &= term->grid->num_rows - 1;
-    }
+    struct coord cursor = cursor_view_coords(term);
 
     if (term->conf->tweak.overflowing_glyphs) {
         /*
@@ -4216,6 +4406,8 @@ delayed_reflow_of_normal_grid(struct terminal *term)
     tll_free(term->normal.scroll_damage);
     sixel_reflow_grid(term, &term->normal);
 
+    vim_mode_resized(term);
+
     if (term->grid == &term->normal) {
         term_damage_view(term);
         render_refresh(term);
@@ -4699,15 +4891,19 @@ render_resize(struct terminal *term, int width, int height, uint8_t opts)
             term_ptmx_resume(term);
         }
 
-        struct coord *const tracking_points[] = {
-            &term->selection.coords.start,
-            &term->selection.coords.end,
-        };
+        struct coord *tracking_points[3];
+        size_t tracking_count = 0;
+
+        if (term->selection.coords.end.row >= 0) {
+            tracking_points[tracking_count++] = &term->selection.coords.start;
+            tracking_points[tracking_count++] = &term->selection.coords.end;
+        }
+        if (term->vim.active && term->grid == &term->normal)
+            tracking_points[tracking_count++] = &term->vim.cursor;
 
         grid_resize_and_reflow(
             &term->normal, term, new_normal_grid_rows, new_cols, old_normal_rows, new_rows,
-            term->selection.coords.end.row >= 0 ? ALEN(tracking_points) : 0,
-            tracking_points);
+            tracking_count, tracking_points);
     }
 
     grid_resize_without_reflow(
@@ -4736,6 +4932,8 @@ render_resize(struct terminal *term, int width, int height, uint8_t opts)
     {
         term->scroll_region.end = term->rows;
     }
+
+    vim_mode_resized(term);
 
     term->render.last_cursor.row = NULL;
 

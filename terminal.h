@@ -663,6 +663,27 @@ struct terminal {
         } last;
     } search;
 
+    struct {
+        bool active;
+        bool reenable_ime;
+        bool search_backward;  /* Last search direction */
+        struct coord cursor;   /* Absolute grid coordinates */
+
+        struct {
+            char32_t character;  /* Last searched-for character */
+            bool backward;
+            bool stop_short;     /* Stop just before the match (t/T) */
+            bool char_pending;   /* Next typed character is the target */
+        } inline_search;
+
+        /* A partially typed command, e.g. '12' or 'g' in '12gg' */
+        struct {
+            int count;           /* Count prefix, 0 if none */
+            uint32_t prefix;     /* Keysym of a pending prefix key (g, z), or 0 */
+            uint32_t char_cmd;   /* Keysym of a pending f/F/t/T, for display only */
+        } pending;
+    } vim;
+
     struct wayland *wl;
     struct wl_window *window;
     bool visual_focus;

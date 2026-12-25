@@ -186,6 +186,7 @@ static const char *const binding_action_map[] = {
     [BIND_ACTION_THEME_SWITCH_DARK] = "color-theme-switch-dark",
     [BIND_ACTION_THEME_SWITCH_LIGHT] = "color-theme-switch-light",
     [BIND_ACTION_THEME_TOGGLE] = "color-theme-toggle",
+    [BIND_ACTION_VIM_MODE_START] = "vim-mode-start",
 
     /* Mouse-specific actions */
     [BIND_ACTION_SCROLLBACK_UP_MOUSE] = "scrollback-up-mouse",
@@ -245,12 +246,68 @@ static const char *const url_binding_action_map[] = {
     [BIND_ACTION_URL_TOGGLE_URL_ON_JUMP_LABEL] = "toggle-url-visible",
 };
 
+static const char *const vim_binding_action_map[] = {
+    [BIND_ACTION_VIM_NONE] = NULL,
+    [BIND_ACTION_VIM_CANCEL] = "cancel",
+    [BIND_ACTION_VIM_UP] = "up",
+    [BIND_ACTION_VIM_DOWN] = "down",
+    [BIND_ACTION_VIM_LEFT] = "left",
+    [BIND_ACTION_VIM_RIGHT] = "right",
+    [BIND_ACTION_VIM_FIRST] = "first",
+    [BIND_ACTION_VIM_LAST] = "last",
+    [BIND_ACTION_VIM_FIRST_OCCUPIED] = "first-occupied",
+    [BIND_ACTION_VIM_HIGH] = "high",
+    [BIND_ACTION_VIM_MIDDLE] = "middle",
+    [BIND_ACTION_VIM_LOW] = "low",
+    [BIND_ACTION_VIM_SEMANTIC_LEFT] = "semantic-left",
+    [BIND_ACTION_VIM_SEMANTIC_RIGHT] = "semantic-right",
+    [BIND_ACTION_VIM_SEMANTIC_LEFT_END] = "semantic-left-end",
+    [BIND_ACTION_VIM_SEMANTIC_RIGHT_END] = "semantic-right-end",
+    [BIND_ACTION_VIM_WORD_LEFT] = "word-left",
+    [BIND_ACTION_VIM_WORD_RIGHT] = "word-right",
+    [BIND_ACTION_VIM_WORD_LEFT_END] = "word-left-end",
+    [BIND_ACTION_VIM_WORD_RIGHT_END] = "word-right-end",
+    [BIND_ACTION_VIM_BRACKET] = "bracket",
+    [BIND_ACTION_VIM_PARAGRAPH_UP] = "paragraph-up",
+    [BIND_ACTION_VIM_PARAGRAPH_DOWN] = "paragraph-down",
+    [BIND_ACTION_VIM_SCROLLBACK_UP_PAGE] = "scrollback-up-page",
+    [BIND_ACTION_VIM_SCROLLBACK_UP_HALF_PAGE] = "scrollback-up-half-page",
+    [BIND_ACTION_VIM_SCROLLBACK_UP_LINE] = "scrollback-up-line",
+    [BIND_ACTION_VIM_SCROLLBACK_DOWN_PAGE] = "scrollback-down-page",
+    [BIND_ACTION_VIM_SCROLLBACK_DOWN_HALF_PAGE] = "scrollback-down-half-page",
+    [BIND_ACTION_VIM_SCROLLBACK_DOWN_LINE] = "scrollback-down-line",
+    [BIND_ACTION_VIM_SCROLLBACK_HOME] = "scrollback-home",
+    [BIND_ACTION_VIM_SCROLLBACK_END] = "scrollback-end",
+    [BIND_ACTION_VIM_CENTER_CURSOR] = "center-cursor",
+    [BIND_ACTION_VIM_SCROLL_CURSOR_TO_TOP] = "scroll-cursor-to-top",
+    [BIND_ACTION_VIM_SCROLL_CURSOR_TO_BOTTOM] = "scroll-cursor-to-bottom",
+    [BIND_ACTION_VIM_TOGGLE_NORMAL_SELECTION] = "toggle-normal-selection",
+    [BIND_ACTION_VIM_TOGGLE_LINE_SELECTION] = "toggle-line-selection",
+    [BIND_ACTION_VIM_TOGGLE_BLOCK_SELECTION] = "toggle-block-selection",
+    [BIND_ACTION_VIM_TOGGLE_SEMANTIC_SELECTION] = "toggle-semantic-selection",
+    [BIND_ACTION_VIM_CLEAR_SELECTION] = "clear-selection",
+    [BIND_ACTION_VIM_COPY] = "copy",
+    [BIND_ACTION_VIM_COPY_TO_END_OF_LINE] = "copy-to-end-of-line",
+    [BIND_ACTION_VIM_INLINE_SEARCH_FORWARD] = "inline-search-forward",
+    [BIND_ACTION_VIM_INLINE_SEARCH_BACKWARD] = "inline-search-backward",
+    [BIND_ACTION_VIM_INLINE_SEARCH_FORWARD_SHORT] = "inline-search-forward-short",
+    [BIND_ACTION_VIM_INLINE_SEARCH_BACKWARD_SHORT] = "inline-search-backward-short",
+    [BIND_ACTION_VIM_INLINE_SEARCH_NEXT] = "inline-search-next",
+    [BIND_ACTION_VIM_INLINE_SEARCH_PREVIOUS] = "inline-search-previous",
+    [BIND_ACTION_VIM_SEARCH_START] = "search-start",
+    [BIND_ACTION_VIM_SEARCH_START_BACKWARD] = "search-start-backward",
+    [BIND_ACTION_VIM_SEARCH_NEXT] = "search-next",
+    [BIND_ACTION_VIM_SEARCH_PREVIOUS] = "search-previous",
+};
+
 static_assert(ALEN(binding_action_map) == BIND_ACTION_COUNT,
               "binding action map size mismatch");
 static_assert(ALEN(search_binding_action_map) == BIND_ACTION_SEARCH_COUNT,
               "search binding action map size mismatch");
 static_assert(ALEN(url_binding_action_map) == BIND_ACTION_URL_COUNT,
               "URL binding action map size mismatch");
+static_assert(ALEN(vim_binding_action_map) == BIND_ACTION_VIM_COUNT,
+              "vim binding action map size mismatch");
 
 struct context {
     struct config *conf;
@@ -2557,6 +2614,15 @@ parse_section_url_bindings(struct context *ctx)
         &ctx->conf->bindings.url);
 }
 
+static bool
+parse_section_vim_bindings(struct context *ctx)
+{
+    return parse_key_binding_section(
+        ctx,
+        BIND_ACTION_VIM_COUNT, vim_binding_action_map,
+        &ctx->conf->bindings.vim);
+}
+
 static bool NOINLINE
 resolve_key_binding_collisions(struct config *conf, const char *section_name,
                                const char *const action_map[],
@@ -3115,6 +3181,7 @@ enum section {
     SECTION_KEY_BINDINGS,
     SECTION_SEARCH_BINDINGS,
     SECTION_URL_BINDINGS,
+    SECTION_VIM_BINDINGS,
     SECTION_MOUSE_BINDINGS,
     SECTION_TEXT_BINDINGS,
     SECTION_ENVIRONMENT,
@@ -3147,6 +3214,7 @@ static const struct {
     [SECTION_KEY_BINDINGS] =    {&parse_section_key_bindings, "key-bindings"},
     [SECTION_SEARCH_BINDINGS] = {&parse_section_search_bindings, "search-bindings"},
     [SECTION_URL_BINDINGS] =    {&parse_section_url_bindings, "url-bindings"},
+    [SECTION_VIM_BINDINGS] =    {&parse_section_vim_bindings, "vim-bindings"},
     [SECTION_MOUSE_BINDINGS] =  {&parse_section_mouse_bindings, "mouse-bindings"},
     [SECTION_TEXT_BINDINGS] =   {&parse_section_text_bindings, "text-bindings"},
     [SECTION_ENVIRONMENT] =     {&parse_section_environment, "environment"},
@@ -3397,6 +3465,7 @@ add_default_key_bindings(struct config *conf)
         {BIND_ACTION_UNICODE_INPUT, m(XKB_MOD_NAME_CTRL "+" XKB_MOD_NAME_SHIFT), {{XKB_KEY_u}}},
         {BIND_ACTION_PROMPT_PREV, m(XKB_MOD_NAME_CTRL "+" XKB_MOD_NAME_SHIFT), {{XKB_KEY_z}}},
         {BIND_ACTION_PROMPT_NEXT, m(XKB_MOD_NAME_CTRL "+" XKB_MOD_NAME_SHIFT), {{XKB_KEY_x}}},
+        {BIND_ACTION_VIM_MODE_START, m(XKB_MOD_NAME_CTRL "+" XKB_MOD_NAME_SHIFT), {{XKB_KEY_space}}},
     };
 
     conf->bindings.key.count = ALEN(bindings);
@@ -3471,6 +3540,70 @@ add_default_url_bindings(struct config *conf)
 
     conf->bindings.url.count = ALEN(bindings);
     conf->bindings.url.arr = xmemdup(bindings, sizeof(bindings));
+}
+
+static void
+add_default_vim_bindings(struct config *conf)
+{
+    const struct config_key_binding bindings[] = {
+        {BIND_ACTION_VIM_CANCEL, m(XKB_MOD_NAME_CTRL "+" XKB_MOD_NAME_SHIFT), {{XKB_KEY_space}}},
+        {BIND_ACTION_VIM_CANCEL, m("none"), {{XKB_KEY_i}}},
+        {BIND_ACTION_VIM_CANCEL, m(XKB_MOD_NAME_CTRL), {{XKB_KEY_c}}},
+        {BIND_ACTION_VIM_UP, m("none"), {{XKB_KEY_k}}},
+        {BIND_ACTION_VIM_UP, m("none"), {{XKB_KEY_Up}}},
+        {BIND_ACTION_VIM_DOWN, m("none"), {{XKB_KEY_j}}},
+        {BIND_ACTION_VIM_DOWN, m("none"), {{XKB_KEY_Down}}},
+        {BIND_ACTION_VIM_LEFT, m("none"), {{XKB_KEY_h}}},
+        {BIND_ACTION_VIM_LEFT, m("none"), {{XKB_KEY_Left}}},
+        {BIND_ACTION_VIM_RIGHT, m("none"), {{XKB_KEY_l}}},
+        {BIND_ACTION_VIM_RIGHT, m("none"), {{XKB_KEY_Right}}},
+        {BIND_ACTION_VIM_FIRST, m("none"), {{XKB_KEY_0}}},
+        {BIND_ACTION_VIM_FIRST, m("none"), {{XKB_KEY_Home}}},
+        {BIND_ACTION_VIM_LAST, m("none"), {{XKB_KEY_dollar}}},
+        {BIND_ACTION_VIM_LAST, m("none"), {{XKB_KEY_End}}},
+        {BIND_ACTION_VIM_FIRST_OCCUPIED, m("none"), {{XKB_KEY_asciicircum}}},
+        {BIND_ACTION_VIM_HIGH, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_h}}},
+        {BIND_ACTION_VIM_MIDDLE, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_m}}},
+        {BIND_ACTION_VIM_LOW, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_l}}},
+        {BIND_ACTION_VIM_SEMANTIC_LEFT, m("none"), {{XKB_KEY_b}}},
+        {BIND_ACTION_VIM_SEMANTIC_RIGHT, m("none"), {{XKB_KEY_w}}},
+        {BIND_ACTION_VIM_SEMANTIC_RIGHT_END, m("none"), {{XKB_KEY_e}}},
+        {BIND_ACTION_VIM_WORD_LEFT, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_b}}},
+        {BIND_ACTION_VIM_WORD_RIGHT, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_w}}},
+        {BIND_ACTION_VIM_WORD_RIGHT_END, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_e}}},
+        {BIND_ACTION_VIM_BRACKET, m("none"), {{XKB_KEY_percent}}},
+        {BIND_ACTION_VIM_PARAGRAPH_UP, m("none"), {{XKB_KEY_braceleft}}},
+        {BIND_ACTION_VIM_PARAGRAPH_DOWN, m("none"), {{XKB_KEY_braceright}}},
+        {BIND_ACTION_VIM_SCROLLBACK_UP_PAGE, m(XKB_MOD_NAME_CTRL), {{XKB_KEY_b}}},
+        {BIND_ACTION_VIM_SCROLLBACK_UP_PAGE, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_Prior}}},
+        {BIND_ACTION_VIM_SCROLLBACK_UP_HALF_PAGE, m(XKB_MOD_NAME_CTRL), {{XKB_KEY_u}}},
+        {BIND_ACTION_VIM_SCROLLBACK_UP_LINE, m(XKB_MOD_NAME_CTRL), {{XKB_KEY_y}}},
+        {BIND_ACTION_VIM_SCROLLBACK_DOWN_PAGE, m(XKB_MOD_NAME_CTRL), {{XKB_KEY_f}}},
+        {BIND_ACTION_VIM_SCROLLBACK_DOWN_PAGE, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_Next}}},
+        {BIND_ACTION_VIM_SCROLLBACK_DOWN_HALF_PAGE, m(XKB_MOD_NAME_CTRL), {{XKB_KEY_d}}},
+        {BIND_ACTION_VIM_SCROLLBACK_DOWN_LINE, m(XKB_MOD_NAME_CTRL), {{XKB_KEY_e}}},
+        {BIND_ACTION_VIM_SCROLLBACK_END, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_g}}},
+        {BIND_ACTION_VIM_TOGGLE_NORMAL_SELECTION, m("none"), {{XKB_KEY_v}}},
+        {BIND_ACTION_VIM_TOGGLE_LINE_SELECTION, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_v}}},
+        {BIND_ACTION_VIM_TOGGLE_BLOCK_SELECTION, m(XKB_MOD_NAME_CTRL), {{XKB_KEY_v}}},
+        {BIND_ACTION_VIM_TOGGLE_SEMANTIC_SELECTION, m(XKB_MOD_NAME_ALT), {{XKB_KEY_v}}},
+        {BIND_ACTION_VIM_CLEAR_SELECTION, m("none"), {{XKB_KEY_Escape}}},
+        {BIND_ACTION_VIM_COPY, m("none"), {{XKB_KEY_y}}},
+        {BIND_ACTION_VIM_COPY_TO_END_OF_LINE, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_y}}},
+        {BIND_ACTION_VIM_INLINE_SEARCH_FORWARD, m("none"), {{XKB_KEY_f}}},
+        {BIND_ACTION_VIM_INLINE_SEARCH_BACKWARD, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_f}}},
+        {BIND_ACTION_VIM_INLINE_SEARCH_FORWARD_SHORT, m("none"), {{XKB_KEY_t}}},
+        {BIND_ACTION_VIM_INLINE_SEARCH_BACKWARD_SHORT, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_t}}},
+        {BIND_ACTION_VIM_INLINE_SEARCH_NEXT, m("none"), {{XKB_KEY_semicolon}}},
+        {BIND_ACTION_VIM_INLINE_SEARCH_PREVIOUS, m("none"), {{XKB_KEY_comma}}},
+        {BIND_ACTION_VIM_SEARCH_START, m("none"), {{XKB_KEY_slash}}},
+        {BIND_ACTION_VIM_SEARCH_START_BACKWARD, m("none"), {{XKB_KEY_question}}},
+        {BIND_ACTION_VIM_SEARCH_NEXT, m("none"), {{XKB_KEY_n}}},
+        {BIND_ACTION_VIM_SEARCH_PREVIOUS, m(XKB_MOD_NAME_SHIFT), {{XKB_KEY_n}}},
+    };
+
+    conf->bindings.vim.count = ALEN(bindings);
+    conf->bindings.vim.arr = xmemdup(bindings, sizeof(bindings));
 }
 
 static void
@@ -3719,6 +3852,7 @@ config_load(struct config *conf, const char *conf_path,
     add_default_key_bindings(conf);
     add_default_search_bindings(conf);
     add_default_url_bindings(conf);
+    add_default_vim_bindings(conf);
     add_default_mouse_bindings(conf);
 
     struct config_file conf_file = {.path = NULL, .fd = -1};
@@ -3780,6 +3914,8 @@ config_load(struct config *conf, const char *conf_path,
         xassert(conf->bindings.search.arr[i].action != BIND_ACTION_SEARCH_NONE);
     for (size_t i = 0; i < conf->bindings.url.count; i++)
         xassert(conf->bindings.url.arr[i].action != BIND_ACTION_URL_NONE);
+    for (size_t i = 0; i < conf->bindings.vim.count; i++)
+        xassert(conf->bindings.vim.arr[i].action != BIND_ACTION_VIM_NONE);
 #endif
 
     free(conf_file.path);
@@ -3858,6 +3994,9 @@ config_override_apply(struct config *conf, config_override_t *overrides,
         resolve_key_binding_collisions(
             conf, section_info[SECTION_URL_BINDINGS].name,
             url_binding_action_map, &conf->bindings.url, KEY_BINDING) &&
+        resolve_key_binding_collisions(
+            conf, section_info[SECTION_VIM_BINDINGS].name,
+            vim_binding_action_map, &conf->bindings.vim, KEY_BINDING) &&
         resolve_key_binding_collisions(
             conf, section_info[SECTION_MOUSE_BINDINGS].name,
             binding_action_map, &conf->bindings.mouse, MOUSE_BINDING);
@@ -3981,6 +4120,7 @@ config_clone(const struct config *old)
     key_binding_list_clone(&conf->bindings.key, &old->bindings.key);
     key_binding_list_clone(&conf->bindings.search, &old->bindings.search);
     key_binding_list_clone(&conf->bindings.url, &old->bindings.url);
+    key_binding_list_clone(&conf->bindings.vim, &old->bindings.vim);
     key_binding_list_clone(&conf->bindings.mouse, &old->bindings.mouse);
 
     conf->env_vars.length = 0;
@@ -4074,6 +4214,7 @@ config_free(struct config *conf)
     free_key_binding_list(&conf->bindings.key);
     free_key_binding_list(&conf->bindings.search);
     free_key_binding_list(&conf->bindings.url);
+    free_key_binding_list(&conf->bindings.vim);
     free_key_binding_list(&conf->bindings.mouse);
     tll_free_and_free(conf->mouse.selection_override_modifiers, free);
 

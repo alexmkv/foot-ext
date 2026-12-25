@@ -1,11 +1,15 @@
-# ![Logo: a terminal with a foot shaped prompt](icons/hicolor/48x48/apps/foot.png) foot
+# ![Logo: a terminal with a foot shaped prompt](icons/hicolor/48x48/apps/foot.png) foot with Kitty graphics and Vim mode
 
-> **fishing-agents fork:** adds static [Kitty graphics protocol support](doc/kitty-graphics.md).
-> Upstream Foot is [dnkl/foot on Codeberg](https://codeberg.org/dnkl/foot).
-> The graphics changes in this fork are AI-assisted and are not submitted to upstream,
-> whose contribution policy below remains preserved for reference.
+This fork combines [Foot](https://codeberg.org/dnkl/foot) with
+[Kitty graphics](doc/kitty-graphics.md) from [fishing-agents/foot](https://github.com/fishing-agents/foot)
+and [Vim mode](#vim-mode) from [michal-pielka/foot-vim](https://github.com/michal-pielka/foot-vim).
 
-The fast, lightweight and minimalistic Wayland terminal emulator.
+Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> to navigate scrollback,
+search, select and copy text. Configure shortcuts in the `[vim-bindings]`
+section of `foot.ini`.
+
+The graphics changes are AI-assisted and have not been submitted to upstream
+Foot. Its contribution policy is preserved below.
 
 [![CI status](https://ci.codeberg.org/api/badges/dnkl/foot/status.svg)](https://ci.codeberg.org/dnkl/foot)
 
@@ -24,6 +28,7 @@ The fast, lightweight and minimalistic Wayland terminal emulator.
    1. [Keyboard](#keyboard)
       1. [Normal mode](#normal-mode)
       1. [Scrollback search](#scrollback-search)
+      1. [Vim mode](#vim-mode)
    1. [Mouse](#mouse)
    1. [Touchscreen](#touchscreen)
 1. [Server (daemon) mode](#server-daemon-mode)
@@ -62,6 +67,7 @@ The fast, lightweight and minimalistic Wayland terminal emulator.
 * On-the-fly font resize
 * On-the-fly DPI font size adjustment
 * Scrollback search
+* Vim mode, like Alacritty's vi mode (fork addition)
 * Keyboard driven URL detection
 * Color emoji support
 * IME (via `text-input-v3`)
@@ -216,6 +222,64 @@ These are the default shortcuts. See `man foot.ini` and the example
 <kbd>return</kbd>
 : Finish the search and copy the current match to the primary
   selection
+
+
+#### Vim mode
+
+Enter with <kbd>ctrl</kbd>+<kbd>shift</kbd>+<kbd>space</kbd>. While
+active, the cursor position within the scrollback is shown in the top
+right corner, and all keyboard input is consumed by vim mode.
+
+<kbd>ctrl</kbd>+<kbd>shift</kbd>+<kbd>space</kbd>, <kbd>i</kbd>, <kbd>ctrl</kbd>+<kbd>c</kbd>
+: Exit vim mode, scrolling back to the bottom
+
+<kbd>h</kbd>/<kbd>j</kbd>/<kbd>k</kbd>/<kbd>l</kbd>, arrow keys
+: Move the cursor
+
+<kbd>w</kbd>/<kbd>b</kbd>/<kbd>e</kbd>/<kbd>ge</kbd>, <kbd>W</kbd>/<kbd>B</kbd>/<kbd>E</kbd>/<kbd>gE</kbd>
+: Move by word (using the configured word delimiters, or whitespace)
+
+<kbd>0</kbd>/<kbd>$</kbd>/<kbd>^</kbd>
+: Move to the first column, last non-empty cell and first non-empty
+  cell (following logical lines across soft line breaks)
+
+<kbd>H</kbd>/<kbd>M</kbd>/<kbd>L</kbd>
+: Move to the top/middle/bottom of the viewport
+
+<kbd>%</kbd>, <kbd>{</kbd>/<kbd>}</kbd>
+: Jump to the matching bracket, and above/below the current paragraph
+
+<kbd>ctrl</kbd>+<kbd>b</kbd>/<kbd>f</kbd>/<kbd>u</kbd>/<kbd>d</kbd>/<kbd>y</kbd>/<kbd>e</kbd>
+: Scroll a page, half page or line up/down
+
+<kbd>gg</kbd>/<kbd>G</kbd>
+: Jump to the beginning/end of the scrollback
+
+<kbd>zz</kbd>/<kbd>zt</kbd>/<kbd>zb</kbd>
+: Scroll so that the cursor row is centered/at the top/at the bottom
+
+<kbd>v</kbd>/<kbd>V</kbd>/<kbd>ctrl</kbd>+<kbd>v</kbd>/<kbd>alt</kbd>+<kbd>v</kbd>
+: Start a character/line/block/word wise selection (motions extend it)
+
+<kbd>y</kbd>, <kbd>Y</kbd>, <kbd>escape</kbd>
+: Copy the selection (or up to the end of the line) to the clipboard;
+  clear the selection
+
+<kbd>f</kbd>/<kbd>F</kbd>/<kbd>t</kbd>/<kbd>T</kbd>, <kbd>;</kbd>/<kbd>,</kbd>
+: Search for the next typed character within the current line, and
+  repeat the last such search
+
+<kbd>/</kbd>, <kbd>?</kbd>, <kbd>n</kbd>/<kbd>N</kbd>
+: Start a scrollback search (committing moves the cursor to the
+  match), and jump to the next/previous match
+
+Most motions take a count, like in vi: <kbd>5j</kbd>,
+<kbd>3w</kbd>, <kbd>2fx</kbd>, <kbd>3n</kbd>, <kbd>2</kbd><kbd>ctrl</kbd>+<kbd>d</kbd>.
+A partially typed command is shown next to the position indicator;
+<kbd>escape</kbd> discards a count.
+
+All single-key bindings are configurable in the `[vim-bindings]`
+section of `foot.ini`.
 
 
 ### URL mode

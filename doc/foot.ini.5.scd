@@ -1511,6 +1511,12 @@ e.g. *search-start=none*.
 	
 	Default: _none_
 
+*vim-mode-start*
+	Enters vim mode, where the terminal content, including the
+	scrollback, can be navigated, selected and copied using vi-like
+	key bindings. See **vim-bindings**. Default:
+	_Control+Shift+space_.
+
 *quit*
 	Quit foot. Default: _none_.
 
@@ -1676,6 +1682,175 @@ Be careful; do not use single-letter keys that are also used in
 	label.
 	
 	Default: _t_.
+
+# SECTION: vim-bindings
+
+This section lets you override the default key bindings used in vim
+mode. The syntax is exactly the same as the regular **key-bindings**.
+
+Vim mode, modeled after Alacritty's vi mode, lets you move a cursor
+around the terminal content, including the scrollback, and select and
+copy text using the keyboard. Enter it with *vim-mode-start* (see
+**key-bindings**). While active, all keyboard input is consumed by
+vim mode.
+
+While vim mode is active, the cursor's position within the
+scrollback is displayed in the top right corner, as
+_[lines-above-the-bottom/total-lines]_. It is colored using
+*[colors-dark].scrollback-indicator*. A partially typed command, e.g.
+_12_ or _g_, is shown in front of it.
+
+## Counts
+
+Like in vi, most motions accept a count, typed before them: _5j_
+moves five rows down, _3w_ three words forward, _2fx_ to the second
+_x_, and _3n_ to the third next search match. A count also repeats
+*up*, *down*, *left*, *right*, the word and paragraph motions,
+scrolling, *inline-search-next*/*inline-search-previous* and
+*search-next*/*search-previous*. With *high* and *low*, it selects
+the count:th row from the top/bottom of the viewport. Other actions
+ignore it. _Escape_ discards a typed count.
+
+The digits *1*-*9* always start a count. *0* continues a count, but
+is a regular key (*first*) on its own.
+
+## Two-key commands
+
+The following vi commands are built in:
+
+[[ *Keys*
+:[ *Action*
+|  _gg_
+:  *scrollback-home*
+|  _ge_, _gE_
+:  *semantic-left-end*, *word-left-end*
+|  _zz_
+:  *center-cursor*
+|  _zt_, _zb_
+:  *scroll-cursor-to-top*, *scroll-cursor-to-bottom*
+
+Binding _g_ or _z_ to an action disables the commands starting with
+that key. The actions can also be bound to single keys, like any
+other action.
+
+## Actions
+
+*cancel*
+	Exits vim mode, and scrolls the view back to the bottom. Default:
+	_Control+Shift+space i Control+c_.
+
+*up*, *down*, *left*, *right*
+	Move the cursor one cell. *left* and *right* wrap around soft
+	line breaks. Default: _k Up_, _j Down_, _h Left_, _l Right_.
+
+*first*
+	Move to the first column, or to the beginning of the logical line
+	when already in the first column. Default: _0 Home_.
+
+*last*
+	Move to the last non-empty cell, following the logical line
+	across soft line breaks, or to the last column when beyond the
+	last non-empty cell. Default: _dollar End_.
+
+*first-occupied*
+	Move to the first non-empty cell of the row, or of the logical
+	line when already there. Default: _asciicircum_.
+
+*high*, *middle*, *low*
+	Move to the top, middle and bottom of the viewport. Default:
+	_Shift+h_, _Shift+m_, _Shift+l_.
+
+*semantic-left*, *semantic-right*
+	Move to the start of the previous/next word, where words are
+	separated by whitespace and the characters in
+	*[main].word-delimiters*. Default: _b_, _w_.
+
+*semantic-left-end*, *semantic-right-end*
+	Move to the end of the previous/next word. Default: _none_ (_ge_),
+	_e_.
+
+*word-left*, *word-right*
+	Move to the start of the previous/next whitespace separated word.
+	Default: _Shift+b_, _Shift+w_.
+
+*word-left-end*, *word-right-end*
+	Move to the end of the previous/next whitespace separated word.
+	Default: _none_ (_gE_), _Shift+e_.
+
+*bracket*
+	Move to the bracket matching the one under the cursor. *()*,
+	*[]*, *{}* and *<>* are matched. Default: _percent_.
+
+*paragraph-up*, *paragraph-down*
+	Move above/below the current paragraph, i.e. the current block of
+	non-empty rows. Default: _braceleft_, _braceright_.
+
+*scrollback-up-page*, *scrollback-up-half-page*, *scrollback-up-line*
+	Scroll up in the scrollback, dragging the cursor along. Default:
+	_Control+b Shift+Page_Up_, _Control+u_, _Control+y_.
+
+*scrollback-down-page*, *scrollback-down-half-page*, *scrollback-down-line*
+	Scroll down in the scrollback, dragging the cursor along.
+	Default: _Control+f Shift+Page_Down_, _Control+d_, _Control+e_.
+
+*scrollback-home*, *scrollback-end*
+	Move the cursor, and the view, to the beginning/end of the
+	scrollback. Default: _none_ (_gg_), _Shift+g_.
+
+*center-cursor*
+	Scroll the view, so that the cursor row is centered. Default:
+	_none_ (_zz_).
+
+*scroll-cursor-to-top*, *scroll-cursor-to-bottom*
+	Scroll the view, so that the cursor row is at the top/bottom.
+	Default: _none_ (_zt_), _none_ (_zb_).
+
+*toggle-normal-selection*, *toggle-line-selection*, *toggle-block-selection*, *toggle-semantic-selection*
+	Start a character/line/block/word wise selection at the cursor.
+	Cursor motions extend the selection. Triggering the same action
+	again cancels the selection, while triggering a different one
+	switches the selection kind. Default: _v_, _Shift+v_,
+	_Control+v_, _Mod1+v_.
+
+*clear-selection*
+	Cancel the current selection, without leaving vim mode. Default:
+	_Escape_.
+
+*copy*
+	Copy the current selection to the _clipboard_, then clear the
+	selection. Default: _y_.
+
+*copy-to-end-of-line*
+	Select from the cursor to the end of the line, and copy that to
+	the _clipboard_. Default: _Shift+y_.
+
+*inline-search-forward*, *inline-search-backward*
+	Search forwards/backwards for the next typed character, within
+	the current logical line (like *f*/*F* in vi). Default: _f_,
+	_Shift+f_.
+
+*inline-search-forward-short*, *inline-search-backward-short*
+	Like *inline-search-forward*/*inline-search-backward*, but stop
+	one cell short of the match (like *t*/*T* in vi). Default: _t_,
+	_Shift+t_.
+
+*inline-search-next*, *inline-search-previous*
+	Repeat the last inline search, in the same/opposite direction.
+	Default: _semicolon_, _comma_.
+
+*search-start*, *search-start-backward*
+	Start a scrollback search (see **search-bindings**). Committing
+	the search moves the cursor to the match. The two variants only
+	differ in the direction used by *search-next*/*search-previous*:
+	forward for *search-start*, backward for *search-start-backward*
+	(like */* and *?* in vi). Default: _slash_, _question_.
+
+*search-next*, *search-previous*
+	Jump to the next/previous match of the most recent search query,
+	wrapping around at the ends of the scrollback. The direction
+	follows the last used search variant: after
+	*search-start-backward*, *search-next* jumps backwards. Default:
+	_n_, _Shift+n_.
 
 # SECTION: text-bindings
 
