@@ -1,47 +1,23 @@
-# ![Logo: a terminal with a foot shaped prompt](icons/hicolor/48x48/apps/foot.png) foot with Kitty graphics and Vim mode
+# foot-ext
 
-This fork combines [Foot](https://codeberg.org/dnkl/foot) with
-[Kitty graphics](doc/kitty-graphics.md) from [fishing-agents/foot](https://github.com/fishing-agents/foot)
-and [Vim mode](#vim-mode) from [michal-pielka/foot-vim](https://github.com/michal-pielka/foot-vim).
+A fork of [Foot](https://codeberg.org/dnkl/foot), a lightweight Wayland
+terminal, with two additional features.
 
-Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> to navigate scrollback,
-search, select and copy text. Configure shortcuts in the `[vim-bindings]`
-section of `foot.ini`.
+- **[Kitty graphics](doc/kitty-graphics.md)** — inline static images, including
+  support for Neovim's [image.nvim](https://github.com/3rd/image.nvim).
+  Based on [fishing-agents/foot](https://github.com/fishing-agents/foot).
+- **[Vim mode](#vim-mode)** — Vim-style scrollback navigation, search and
+  selection with `Ctrl+Shift+Space`. Based on
+  [michal-pielka/foot-vim](https://github.com/michal-pielka/foot-vim).
 
-### Releases
-
-Use a plain version tag such as `1.29.0` to build Foot with Kitty graphics
-and Vim mode. The matching `upstream/1.29.0` tag preserves the original
-[Foot release](https://codeberg.org/dnkl/foot/tags). We maintain both
-extensions in this repository.
-
-Every Monday at 06:17 UTC, **Actions → Update Foot release** checks Codeberg
-for the latest stable numeric tag. You can also run it manually on `master`.
-The workflow rebases our commits from the previous release, builds the
-candidate and runs the unit and Wayland tests. It publishes the tested tree
-and tags in one push guarded by a lease on `master`. A conflict, failed test
-or changed branch stops publication. Check the Actions log before retrying.
-
-After publication, the workflow builds the exact tag and uploads a Linux
-x86-64 tarball as a workflow artifact. For a fork-only fix, push a new tag
-such as `1.29.0-1` on a tested commit. Published tags stay fixed.
-
-Because `master` is rebased, fetch before integrating changes into local
-branches. To replay your local work, use `git fetch origin --tags` and
-`git rebase --fork-point origin/master` on your branch.
-
-The graphics changes are AI-assisted and have not been submitted to upstream
-Foot. Its contribution policy is preserved below.
-
-[![CI status](https://ci.codeberg.org/api/badges/dnkl/foot/status.svg)](https://ci.codeberg.org/dnkl/foot)
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/foot.svg?columns=4)](https://repology.org/project/foot/versions)
+The fork automatically tracks stable Foot releases.
 
 
 ## Index
 
 1. [Features](#features)
 1. [Installing](#installing)
+1. [Releases](#releases)
 1. [Configuration](#configuration)
 1. [Troubleshooting](#troubleshooting)
 1. [Why the name 'foot'?](#why-the-name-foot)
@@ -66,7 +42,7 @@ Foot. Its contribution policy is preserved below.
 1. [Supported OSCs](#supported-oscs)
 1. [Programmatically checking if running in foot](#programmatically-checking-if-running-in-foot)
 1. [XTGETTCAP](#xtgettcap)
-1. [No AI / LLM policy](#no-ai-llm-policy)
+1. [No AI / LLM policy](#no-ai--llm-policy)
 1. [Contributing](#contributing)
 1. [Code of Conduct](#code-of-conduct)
 1. [Bugs](#bugs)
@@ -89,7 +65,7 @@ Foot. Its contribution policy is preserved below.
 * On-the-fly font resize
 * On-the-fly DPI font size adjustment
 * Scrollback search
-* Vim mode, like Alacritty's vi mode (fork addition)
+* [Vim mode](#vim-mode) for scrollback navigation and selection
 * Keyboard driven URL detection
 * Color emoji support
 * IME (via `text-input-v3`)
@@ -97,6 +73,7 @@ Foot. Its contribution policy is preserved below.
 * True Color (24bpp)
 * [Styled and colored underlines](https://sw.kovidgoyal.net/kitty/underlines/)
 * [Synchronized Updates](https://gitlab.freedesktop.org/terminal-wg/specifications/-/merge_requests/2) support
+* [Kitty graphics](doc/kitty-graphics.md) for static images
 * [Sixel image support](https://en.wikipedia.org/wiki/Sixel)
 
   ![tux-with-foot](doc/sixel-tux-foot.png "Sixel screenshot")
@@ -104,7 +81,15 @@ Foot. Its contribution policy is preserved below.
 
 # Installing
 
-See [INSTALL.md](INSTALL.md).
+Follow [INSTALL.md](INSTALL.md). Building foot-ext also requires the
+development packages for libpng and zlib.
+
+
+## Releases
+
+Use a tag such as `1.29.0` for Foot with both extensions or `1.29.0-1` for
+a fork-specific revision. The matching `upstream/1.29.0` tag points to
+the original Foot release.
 
 
 ## Configuration
@@ -113,7 +98,7 @@ See [INSTALL.md](INSTALL.md).
 `$XDG_CONFIG_HOME/foot/foot.ini` (defaulting to
 `~/.config/foot/foot.ini`).  A template for that can usually be found
 in `/etc/xdg/foot/foot.ini` or
-[here](https://codeberg.org/dnkl/foot/src/branch/master/foot.ini).
+[in this repository](foot.ini).
 
 Further information can be found in foot's man page `foot.ini(5)`.
 
@@ -740,6 +725,10 @@ where `$(uname -s)` is the name of the OS foot was compiled for.
 
 # No AI / LLM policy
 
+The following policy applies to contributions to upstream Foot.
+The graphics changes in this fork are AI-assisted and have not been
+submitted upstream.
+
 Use of generative AI/LLMs is strictly forbidden for **all**
 contributions to foot.
 
@@ -759,7 +748,9 @@ See [Code of Conduct](CODE_OF_CONDUCT.md)
 
 # Bugs
 
-Please report bugs to https://codeberg.org/dnkl/foot/issues
+Report issues specific to this fork on [GitHub](https://github.com/alexmkv/foot-ext/issues).
+For bugs reproduced in unmodified Foot, follow the [upstream policy](#no-ai--llm-policy)
+before reporting them on [Codeberg](https://codeberg.org/dnkl/foot/issues).
 
 Before you open a new issue, please search existing bug reports, both
 open **and** closed ones. Chances are someone else has already

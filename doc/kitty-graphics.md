@@ -1,4 +1,4 @@
-# Kitty graphics in the fishing-agents Foot fork
+# Kitty graphics in foot-ext
 
 This fork implements the static-image portion of the
 [Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/).
@@ -91,9 +91,6 @@ is treated as a fresh background that should receive another alpha blend.
   A snapshot taken before text/opaque images clean cell flags preserves damage
   for multiple images sharing a row. Transparent images are blended only over
   restored backgrounds, and partial-cell edges still erase uncovered pixels.
-- Partial-region Kitty scrolling still discards placements, but invalidates
-  their old cell bounds rather than explicitly damaging the whole viewport.
-  Placement-preserving partial-region reflow is not implemented.
 
 This is **incremental redisplay**, not a new Sixel wire-protocol extension:
 Sixel uploads still need to be decoded, and resizing/scaling can rebuild image
