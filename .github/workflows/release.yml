@@ -1,0 +1,55 @@
+name: Update Foot release
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: foot-release
+
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/build.yml
+    with:
+      prepare: true
+
+  publish:
+    needs: candidate
+    if: needs.candidate.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      # Keep the write token away from the build. Rebase a clean copy and
+      # verify its contents since committer timestamps can differ across jobs.
+      - name: Recreate the release
+        id: release
+        run: bash .github/prepare-foot.sh
+      - name: Publish only the tested tree and never replace tags
+        env:
+          VERSION: ${{ needs.candidate.outputs.version }}
+          SOURCE: ${{ needs.candidate.outputs.source }}
+          TREE: ${{ needs.candidate.outputs.tree }}
+          RECREATED_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          test "$VERSION" = "$RECREATED_VERSION"
+          test "$(git rev-parse "refs/foot/tags/$VERSION")" = "$SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          git push --atomic --force-with-lease="refs/heads/master:$GITHUB_SHA" origin \
+            HEAD:refs/heads/master "refs/tags/$VERSION:refs/tags/$VERSION" \
+            'refs/foot/tags/*:refs/tags/upstream/*'
+
+  # A tag push by GITHUB_TOKEN does not fire another push workflow.
+  package:
+    needs: [candidate, publish]
+    uses: ./.github/workflows/build.yml
+    with:
+      tag: ${{ needs.candidate.outputs.version }}

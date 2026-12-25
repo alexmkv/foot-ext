@@ -2,6 +2,23 @@ name: Build and test
 
 on:
   push:
+    branches: ['**']
+    tags: ['[0-9]*']
+  workflow_call:
+    inputs:
+      prepare:
+        type: boolean
+        default: false
+      tag:
+        type: string
+        default: ''
+    outputs:
+      version:
+        value: ${{ jobs.test.outputs.version }}
+      source:
+        value: ${{ jobs.test.outputs.source }}
+      tree:
+        value: ${{ jobs.test.outputs.tree }}
   pull_request:
 
 permissions:
@@ -9,6 +26,10 @@ permissions:
 
 jobs:
   test:
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      source: ${{ steps.release.outputs.source }}
+      tree: ${{ steps.release.outputs.tree }}
     runs-on: ubuntu-latest
     container: ubuntu:26.04
     steps:
@@ -21,13 +42,24 @@ jobs:
             libfcft-dev libtllist-dev libutf8proc-dev libfontconfig-dev \
             libpng-dev zlib1g-dev ncurses-bin weston libweston-14-dev fonts-dejavu-core
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Rebase onto the latest stable Foot release
+        id: release
+        if: inputs.prepare
+        run: bash .github/prepare-foot.sh
       - name: Build
+        if: ${{ !inputs.prepare || steps.release.outputs.version != '' }}
         run: |
-          meson setup build -Ddocs=disabled -Dutmp-backend=none
+          meson setup build --buildtype=release -Ddocs=disabled -Dutmp-backend=none
           meson compile -C build
       - name: Unit tests
+        if: ${{ !inputs.prepare || steps.release.outputs.version != '' }}
         run: meson test -C build --print-errorlogs
       - name: Real PTY and headless Wayland smoke test
+        if: ${{ !inputs.prepare || steps.release.outputs.version != '' }}
         run: |
           export XDG_RUNTIME_DIR="$(mktemp -d)"
           export WAYLAND_DISPLAY=foot-kitty-test
@@ -46,3 +78,15 @@ jobs:
           test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
           python3 tests/kitty-graphics-smoke.py build/foot
           FOOT_SMOKE_WORKERS=2 python3 tests/kitty-graphics-smoke.py build/foot
+
+      - name: Stage the tagged build
+        if: inputs.tag || github.ref_type == 'tag'
+        run: |
+          meson install -C build --destdir "$PWD/stage"
+          tar -czf foot-ext-linux-x86_64.tar.gz -C stage .
+      - uses: actions/upload-artifact@v4
+        if: inputs.tag || github.ref_type == 'tag'
+        with:
+          name: foot-ext-${{ inputs.tag || github.ref_name }}-linux-x86_64
+          path: foot-ext-linux-x86_64.tar.gz
+          if-no-files-found: error

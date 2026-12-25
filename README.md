@@ -8,6 +8,28 @@ Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> to navigate scrollback,
 search, select and copy text. Configure shortcuts in the `[vim-bindings]`
 section of `foot.ini`.
 
+### Releases
+
+Use a plain version tag such as `1.29.0` to build Foot with Kitty graphics
+and Vim mode. The matching `upstream/1.29.0` tag preserves the original
+[Foot release](https://codeberg.org/dnkl/foot/tags). We maintain both
+extensions in this repository.
+
+Every Monday at 06:17 UTC, **Actions → Update Foot release** checks Codeberg
+for the latest stable numeric tag. You can also run it manually on `master`.
+The workflow rebases our commits from the previous release, builds the
+candidate and runs the unit and Wayland tests. It publishes the tested tree
+and tags in one push guarded by a lease on `master`. A conflict, failed test
+or changed branch stops publication. Check the Actions log before retrying.
+
+After publication, the workflow builds the exact tag and uploads a Linux
+x86-64 tarball as a workflow artifact. For a fork-only fix, push a new tag
+such as `1.29.0-1` on a tested commit. Published tags stay fixed.
+
+Because `master` is rebased, fetch before integrating changes into local
+branches. To replay your local work, use `git fetch origin --tags` and
+`git rebase --fork-point origin/master` on your branch.
+
 The graphics changes are AI-assisted and have not been submitted to upstream
 Foot. Its contribution policy is preserved below.
 
