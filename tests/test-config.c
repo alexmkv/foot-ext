@@ -1320,6 +1320,29 @@ test_section_url_bindings(void)
 }
 
 static void
+test_section_vim_bindings(void)
+{
+    struct config conf = {0};
+    struct context ctx = {
+        .conf = &conf, .section = "vim-bindings", .path = "unittest"};
+
+    test_invalid_key(&ctx, &parse_section_vim_bindings, "invalid-key");
+
+    for (int action = 0; action < BIND_ACTION_VIM_COUNT; action++) {
+        if (vim_binding_action_map[action] == NULL)
+            continue;
+
+        test_key_binding(
+            &ctx, &parse_section_vim_bindings,
+            action, BIND_ACTION_VIM_COUNT - 1,
+            vim_binding_action_map, &conf.bindings.vim, KEY_BINDING,
+            false, false);
+    }
+
+    config_free(&conf);
+}
+
+static void
 test_section_url_bindings_collisions(void)
 {
     struct config conf = {0};
@@ -1547,6 +1570,7 @@ main(int argc, const char *const *argv)
     test_section_search_bindings();
     test_section_search_bindings_collisions();
     test_section_url_bindings();
+    test_section_vim_bindings();
     test_section_url_bindings_collisions();
     test_section_mouse_bindings();
     test_section_mouse_bindings_collisions();

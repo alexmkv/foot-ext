@@ -280,6 +280,9 @@ right corner, and all keyboard input is consumed by vim mode.
 : Start a scrollback search (committing moves the cursor to the
   match), and jump to the next/previous match
 
+<kbd>gx</kbd>
+: Open the URL under the cursor and stay in Vim mode at the same position.
+
 Most motions take a count, like in vi: <kbd>5j</kbd>,
 <kbd>3w</kbd>, <kbd>2fx</kbd>, <kbd>3n</kbd>, <kbd>2</kbd><kbd>ctrl</kbd>+<kbd>d</kbd>.
 A partially typed command is shown next to the position indicator;

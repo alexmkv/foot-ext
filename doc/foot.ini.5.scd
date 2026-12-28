@@ -1724,6 +1724,8 @@ The following vi commands are built in:
 :  *scrollback-home*
 |  _ge_, _gE_
 :  *semantic-left-end*, *word-left-end*
+|  _gx_
+:  *open-url*
 |  _zz_
 :  *center-cursor*
 |  _zt_, _zb_
@@ -1851,6 +1853,11 @@ other action.
 	follows the last used search variant: after
 	*search-start-backward*, *search-next* jumps backwards. Default:
 	_n_, _Shift+n_.
+
+*open-url*
+	Open the detected URL or OSC 8 hyperlink under the cursor without
+	leaving Vim mode. If there is no link, nothing happens.
+	Default: _none_ (_gx_ is built in).
 
 # SECTION: text-bindings
 

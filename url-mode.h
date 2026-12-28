@@ -13,6 +13,9 @@ static inline bool urls_mode_is_active(const struct terminal *term)
     return tll_length(term->url.list) > 0;
 }
 
+void urls_open_at(struct seat *seat, struct terminal *term, struct coord pos,
+                  uint32_t serial);
+
 void urls_collect(
     const struct terminal *term, enum url_action action, const regex_t *preg,
     bool osc8, url_list_t *urls);

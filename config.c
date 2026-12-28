@@ -298,6 +298,7 @@ static const char *const vim_binding_action_map[] = {
     [BIND_ACTION_VIM_SEARCH_START_BACKWARD] = "search-start-backward",
     [BIND_ACTION_VIM_SEARCH_NEXT] = "search-next",
     [BIND_ACTION_VIM_SEARCH_PREVIOUS] = "search-previous",
+    [BIND_ACTION_VIM_OPEN_URL] = "open-url",
 };
 
 static_assert(ALEN(binding_action_map) == BIND_ACTION_COUNT,

@@ -561,6 +561,35 @@ urls_collect(const struct terminal *term, enum url_action action,
     remove_overlapping(urls, term->grid->num_cols);
 }
 
+void
+urls_open_at(struct seat *seat, struct terminal *term, struct coord pos,
+             uint32_t serial)
+{
+    /* URL ranges use unwrapped rows starting at grid->view. */
+    if (pos.row < term->grid->view)
+        pos.row += term->grid->num_rows;
+
+    url_list_t urls = {0};
+    urls_collect(term, URL_ACTION_LAUNCH, &term->conf->url.preg, true, &urls);
+
+    tll_foreach(urls, it) {
+        const struct range range = it->item.range;
+        if (pos.row < range.start.row || pos.row > range.end.row ||
+            (pos.row == range.start.row && pos.col < range.start.col) ||
+            (pos.row == range.end.row && pos.col > range.end.col))
+            continue;
+
+        term->url.launch = &term->conf->url.launch;
+        activate_url(seat, term, &it->item, serial, false);
+        break;
+    }
+
+    tll_foreach(urls, it) {
+        url_destroy(&it->item);
+        tll_remove(urls, it);
+    }
+}
+
 static void
 generate_key_combos(const struct config *conf,
                     size_t count, char32_t *combos[static count])

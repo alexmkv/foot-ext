@@ -14,6 +14,7 @@
 #include "render.h"
 #include "search.h"
 #include "selection.h"
+#include "url-mode.h"
 #include "util.h"
 
 /*
@@ -1346,6 +1347,10 @@ execute_action(struct seat *seat, struct terminal *term,
     case BIND_ACTION_VIM_SEARCH_PREVIOUS:
         return search_jump(term, !term->vim.search_backward, n);
 
+    case BIND_ACTION_VIM_OPEN_URL:
+        urls_open_at(seat, term, term->vim.cursor, serial);
+        return true;
+
     case BIND_ACTION_VIM_COUNT:
         BUG("Invalid action type");
         return true;
@@ -1371,6 +1376,7 @@ static const struct {
     {XKB_KEY_g, XKB_KEY_g, BIND_ACTION_VIM_SCROLLBACK_HOME},
     {XKB_KEY_g, XKB_KEY_e, BIND_ACTION_VIM_SEMANTIC_LEFT_END},
     {XKB_KEY_g, XKB_KEY_E, BIND_ACTION_VIM_WORD_LEFT_END},
+    {XKB_KEY_g, XKB_KEY_x, BIND_ACTION_VIM_OPEN_URL},
     {XKB_KEY_z, XKB_KEY_z, BIND_ACTION_VIM_CENTER_CURSOR},
     {XKB_KEY_z, XKB_KEY_t, BIND_ACTION_VIM_SCROLL_CURSOR_TO_TOP},
     {XKB_KEY_z, XKB_KEY_b, BIND_ACTION_VIM_SCROLL_CURSOR_TO_BOTTOM},
