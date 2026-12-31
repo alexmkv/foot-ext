@@ -2905,8 +2905,31 @@ UNITTEST
     term_erase_scrollback(&term);
     xassert(tll_length(term.normal.sixel_images) == 1);
 
-    /* Cleanup */
     tll_free(term.normal.sixel_images);
+
+    /* Reverse Index across the ring boundary, with and without margins. */
+    populate_scrollback();
+    struct grid *grid = term.grid;
+    grid->view = grid->offset;
+    for (int i = 0; i < scrollback_rows; i++)
+        grid_row(grid, i)->cells[0].wc = U'A' + i;
+
+    term.scroll_region = (struct scroll_region){.start = 1, .end = 4};
+    term_cursor_to(&term, 1, 0);
+    term_reverse_index(&term);
+    xassert(grid->offset == 14 && grid->view == 14);
+    xassert(grid->cur_row == grid_row(grid, 1));
+    for (int i = 0; i < scrollback_rows; i++)
+        xassert(grid_row(grid, i)->cells[0].wc == U"A\0BCEFGHIJKLMNOP"[i]);
+
+    grid->view = 12;
+    term_scroll_reverse_partial(&term, (struct scroll_region){0, term_rows}, 2);
+    xassert(grid->offset == 14 && grid->view == 12);
+    for (int i = 0; i < scrollback_rows; i++)
+        xassert(grid_row(grid, i)->cells[0].wc == U"\0\0A\0BFGHIJKLMNOP"[i]);
+
+    /* Cleanup */
+    tll_free(grid->scroll_damage);
     xassert(term.selection.auto_scroll.fd == -1);
     for (int i = 0; i < scrollback_rows; i++)
         grid_row_free(term.normal.rows[i]);
@@ -3167,83 +3190,28 @@ term_scroll_reverse_partial(struct terminal *term,
     /* Verify scroll amount has been clamped */
     xassert(rows <= region.end - region.start);
 
-    /* Cancel selections that cannot be scrolled */
-    if (unlikely(term->selection.coords.end.row >= 0)) {
-        /*
-         * Selection is (partly) inside either the top or bottom
-         * scrolling regions, or on (at least one) of the lines
-         * scrolled in (i.e. reused lines).
-         */
-        if (selection_on_top_region(term, region) ||
-            selection_on_bottom_region(term, region))
-        {
-            selection_cancel(term);
-        } else
-            selection_scroll_down(term, rows);
-    }
+    if (rows == 0)
+        return;
 
-    /* Image invalidation reads the old viewport's rows. Do this before
-     * releasing outgoing rows, including placements wholly scrolled out. */
-    if (region.start == 0 && region.end == term->rows)
-        kitty_scroll_down(term, rows);
-    else
-        kitty_scroll_partial(term, region, -rows);
+    if (unlikely(term->selection.coords.end.row >= 0))
+        selection_scroll_down(term, region, rows);
 
-    /* Unallocate scrolled out lines */
-    for (int r = region.end - rows; r < region.end; r++) {
-        const int abs_r = grid_row_absolute(term->grid, r);
-        struct row *row = term->grid->rows[abs_r];
+    kitty_scroll_partial(term, region, -rows);
+    sixel_scroll_down(term, region, rows);
 
-        grid_row_free(row);
-        term->grid->rows[abs_r] = NULL;
+    /* Moving the ring offset backwards would consume the newest
+     * scrollback rows. Recycle the outgoing rows within the region. */
+    struct grid *grid = term->grid;
+    for (int i = region.end - 1; i >= region.start + rows; i--)
+        grid_swap_row(grid, i, i - rows);
 
-        if (term->render.last_cursor.row == row)
-            term->render.last_cursor.row = NULL;
-    }
+    for (int i = region.start; i < region.start + rows; i++)
+        erase_line(term, grid_row(grid, i));
 
-    sixel_scroll_down(term, rows);
-
-    const bool view_follows = term->grid->view == term->grid->offset;
-    term->grid->offset -= rows;
-    term->grid->offset += term->grid->num_rows;
-    term->grid->offset &= term->grid->num_rows - 1;
-
-    /* How many lines from the scrollback start is the current viewport? */
-    const int view_sb_start_distance = grid_row_abs_to_sb(
-        term->grid, term->rows, term->grid->view);
-    const int offset_sb_start_distance = grid_row_abs_to_sb(
-        term->grid, term->rows, term->grid->offset);
-
-    xassert(term->grid->offset >= 0);
-    xassert(term->grid->offset < term->grid->num_rows);
-
-    if (view_follows) {
+    if (grid->view == grid->offset)
         term_damage_scroll(term, DAMAGE_SCROLL_REVERSE, region, rows);
-        selection_view_up(term, term->grid->offset);
-        term->grid->view = term->grid->offset;
-    } else if (unlikely(view_sb_start_distance > offset_sb_start_distance)) {
-        /* Part of current view is being scrolled out */
-        int new_view = term->grid->offset;
-        selection_view_up(term, new_view);
-        term->grid->view = new_view;
-    }
-
-    /* Bottom non-scrolling region */
-    for (int i = region.end + rows; i < term->rows + rows; i++)
-        grid_swap_row(term->grid, i, i - rows);
-
-    /* Top non-scrolling region */
-    for (int i = 0 + rows; i < region.start + rows; i++)
-        grid_swap_row(term->grid, i, i - rows);
-
-    /* Erase scrolled in lines */
-    for (int r = region.start; r < region.start + rows; r++) {
-        struct row *row = grid_row_and_alloc(term->grid, r);
-        erase_line(term, row);
-    }
-
-    if (unlikely(view_sb_start_distance > offset_sb_start_distance))
-        term_damage_view(term);
+    else
+        term_damage_rows(term, region.start, region.end - 1);
 
     term->grid->cur_row = grid_row(term->grid, term->grid->cursor.point.row);
 

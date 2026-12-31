@@ -9,10 +9,9 @@ void kitty_cancel(struct terminal *term);
 void kitty_fini(struct terminal *term);
 void kitty_reset(struct terminal *term);
 
-/* Called before the circular grid offset changes. Positive rows scroll up. */
+/* Called before grid rows move. Positive rows scroll up. */
 void kitty_scroll_partial(struct terminal *term, struct scroll_region region, int rows);
 void kitty_scroll_up(struct terminal *term, int rows);
-void kitty_scroll_down(struct terminal *term, int rows);
 
 /* Grid-owned surface lifecycle helpers. */
 void kitty_placement_destroy(struct kitty_placement *placement);

@@ -500,40 +500,20 @@ kitty_reset(struct terminal *term)
     render_refresh(term);
 }
 
-static void
-kitty_discard_reused_placements(struct terminal *term, int rows, bool reverse)
+void
+kitty_scroll_up(struct terminal *term, int rows)
 {
-    const int ring_rows = term->grid->num_rows;
+    if (rows <= 0 || term->grid == NULL)
+        return;
+
     tll_foreach(term->grid->kitty_placements, it) {
         const int anchor = it->item.row;
-        const int oldest_distance = grid_row_abs_to_sb(term->grid, term->rows, anchor);
-        /* Forward scroll reuses the oldest history rows. Reverse scroll
-         * inserts blank rows before the old viewport and erases its bottom. */
-        const int inserted_distance =
-            (anchor - term->grid->offset + rows + ring_rows) & (ring_rows - 1);
-        const int bottom_distance =
-            (anchor - term->grid->offset - term->rows + rows + ring_rows) & (ring_rows - 1);
-        if ((!reverse && oldest_distance >= rows) ||
-            (reverse && inserted_distance >= rows && bottom_distance >= rows))
+        if (grid_row_abs_to_sb(term->grid, term->rows, anchor) >= rows)
             continue;
         kitty_mark_placement_dirty(term, &it->item);
         kitty_placement_destroy(&it->item);
         tll_remove(term->grid->kitty_placements, it);
     }
-}
-
-void
-kitty_scroll_up(struct terminal *term, int rows)
-{
-    if (rows > 0 && term->grid != NULL)
-        kitty_discard_reused_placements(term, rows, false);
-}
-
-void
-kitty_scroll_down(struct terminal *term, int rows)
-{
-    if (rows > 0 && term->grid != NULL)
-        kitty_discard_reused_placements(term, rows, true);
 }
 
 void
@@ -549,7 +529,7 @@ kitty_scroll_partial(struct terminal *term, struct scroll_region region, int row
         const int row = (p->row - grid->offset) & (grid->num_rows - 1);
         if (row >= term->rows) {
             /* Only history slots recycled by the ring lose their images. */
-            if (rows > 0 ? row >= term->rows + rows : row < grid->num_rows + rows)
+            if (rows < 0 || row >= term->rows + rows)
                 continue;
             goto remove;
         }
@@ -561,7 +541,7 @@ kitty_scroll_partial(struct terminal *term, struct scroll_region region, int row
         const int64_t top = y + p->clip_top;
         const int64_t bottom = y + h - p->clip_bottom;
 
-        /* Foot rotates the whole ring and swaps stationary text rows back.
+        /* Only forward scrolling rotates the ring.
          * Mirror that swap for images outside or straddling a margin. */
         if (top < start || bottom > end) {
             if (top < end && bottom > start) {
@@ -571,15 +551,18 @@ kitty_scroll_partial(struct terminal *term, struct scroll_region region, int row
                 shifted.row = grid_row_absolute(grid, row + rows);
                 kitty_mark_placement_dirty(term, &shifted);
             }
-            p->row = grid_row_absolute(grid, row + rows);
+            if (rows > 0)
+                p->row = grid_row_absolute(grid, row + rows);
             continue;
         }
 
-        /* Inside the margins the grid rotation itself moves the image.
+        /* Reverse scrolling moves anchors explicitly.
          * Clip in destination pixels, retaining the original scale. */
         const int64_t delta = (int64_t)rows * cell;
         if (bottom - delta <= start || top - delta >= end)
             goto remove;
+        if (rows < 0)
+            p->row = grid_row_absolute(grid, row - rows);
         if (top - delta < start) {
             p->clip_top = start - (y - delta);
             p->row = grid_row_absolute(grid, region.start + rows);

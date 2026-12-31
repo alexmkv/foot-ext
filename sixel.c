@@ -447,23 +447,31 @@ sixel_scroll_up(struct terminal *term, int rows)
 }
 
 void
-sixel_scroll_down(struct terminal *term, int rows)
+sixel_scroll_down(struct terminal *term, struct scroll_region region, int rows)
 {
     if (likely(tll_length(term->grid->sixel_images) == 0))
         return;
 
-    xassert(term->grid->num_rows >= rows);
-
-    tll_foreach(term->grid->sixel_images, it) {
+    struct grid *grid = term->grid;
+    const int screen = grid->num_rows - term->rows;
+    tll_foreach(grid->sixel_images, it) {
         struct sixel *six = &it->item;
-
-        int six_end = grid_row_abs_to_sb(
-            term->grid, term->rows, six->pos.row + six->rows - 1);
-        if (six_end >= term->grid->num_rows - rows) {
-            sixel_erase(term, six);
-            tll_remove(term->grid->sixel_images, it);
-        } else
+        const int start = grid_row_abs_to_sb(grid, term->rows, six->pos.row) - screen;
+        const int end = start + six->rows;
+        if (end <= region.start)
             break;
+        if (start >= region.end)
+            continue;
+
+        /* As in reflow, discard images split by a boundary or ring wrap. */
+        const int dest = grid_row_absolute(grid, start + rows);
+        if (start < region.start || end + rows > region.end ||
+            dest + six->rows > grid->num_rows)
+        {
+            sixel_erase(term, six);
+            tll_remove(grid->sixel_images, it);
+        } else
+            six->pos.row = dest;
     }
 
     term->bits_affecting_ascii_printer.sixels =

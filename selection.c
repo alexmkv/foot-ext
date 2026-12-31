@@ -130,25 +130,32 @@ selection_scroll_up(struct terminal *term, int rows)
 }
 
 void
-selection_scroll_down(struct terminal *term, int rows)
+selection_scroll_down(struct terminal *term, struct scroll_region region, int rows)
 {
     xassert(term->selection.coords.end.row >= 0);
 
     const struct grid *grid = term->grid;
-    const struct range *sel = &term->selection.coords;
-
-    const int screen_end =
-        grid_row_abs_to_sb(grid, term->rows, grid->offset + term->rows - 1);
+    struct range *sel = &term->selection.coords;
     const int rel_row_start =
         grid_row_abs_to_sb(term->grid, term->rows, sel->start.row);
     const int rel_row_end =
         grid_row_abs_to_sb(term->grid, term->rows, sel->end.row);
-    const int actual_end = max(rel_row_start, rel_row_end);
+    const int screen = grid->num_rows - term->rows;
+    const int start = min(rel_row_start, rel_row_end) - screen;
+    const int end = max(rel_row_start, rel_row_end) - screen;
 
-    if (actual_end > screen_end - rows) {
-        /* Part of the selection will be scrolled out, cancel it */
+    if (end < region.start || start >= region.end)
+        return;
+
+    if (start < region.start || end >= region.end - rows) {
         selection_cancel(term);
+        return;
     }
+
+    sel->start.row += rows;
+    sel->end.row += rows;
+    term->selection.pivot.start.row += rows;
+    term->selection.pivot.end.row += rows;
 }
 
 void

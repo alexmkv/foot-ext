@@ -190,9 +190,10 @@ int main(void)
     term_cursor_to(&term, 7, 0);
     send_apc(&term, "Ga=T,f=24,s=1,v=1,i=11,C=1;AP8A");
     assert(tll_length(term.normal.kitty_placements) == 2);
-    kitty_scroll_down(&term, 1);
+    kitty_scroll_partial(&term, term.scroll_region, -1);
     assert(tll_length(term.normal.kitty_placements) == 1);
     assert(tll_front(term.normal.kitty_placements).image_id == 10);
+    assert(tll_front(term.normal.kitty_placements).row == 1);
 
     /* Advancing the viewport clips the placement, never wraps it back to
      * the screen using shortest-distance modular arithmetic. */
@@ -201,8 +202,8 @@ int main(void)
     kitty_render_placements(&term, image, &damage);
     for (int p = 0; p < 64; p++) assert(pixels[p] == 0xff000000);
     term.normal.view = 0;
-    term.normal.offset = 8;
-    kitty_scroll_up(&term, 1);  /* Row zero has reached the oldest history row. */
+    term.normal.offset = 9;
+    kitty_scroll_up(&term, 1);  /* Row one has reached the oldest history row. */
     assert(tll_length(term.normal.kitty_placements) == 0);
     term.normal.offset = 0;
 
@@ -222,7 +223,6 @@ int main(void)
     assert(pixels[0] == 0xffff0000 && pixels[8] == 0);
     assert(pixels[16] == 0xff00ff00 && pixels[24] == 0xff0000ff);
     kitty_scroll_partial(&term, region, -3);
-    term.normal.offset = term.normal.view = 13;
     memset(pixels, 0, sizeof(pixels));
     assert(kitty_render_placements(&term, image, &damage) == 2);
     assert(pixels[0] == 0xffff0000 && pixels[40] == 0xff00ff00);
